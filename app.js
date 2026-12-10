@@ -656,3 +656,194 @@
   configureBookingLink();
   updateStep();
 })();
+
+(() => {
+  "use strict";
+
+  const catalog = window.ITALY_OBSERVATORY;
+  const form = document.getElementById("observatory-filters");
+  if (!catalog || !form) return;
+
+  const regionSelect = document.getElementById("obs-region");
+  const provinceSelect = document.getElementById("obs-province");
+  const cityInput = document.getElementById("obs-city");
+  const capInput = document.getElementById("obs-cap");
+  const statusSelect = document.getElementById("obs-status");
+  const queryInput = document.getElementById("obs-query");
+  const results = document.getElementById("observatory-results");
+  const empty = document.getElementById("observatory-empty");
+  const count = document.getElementById("observatory-count");
+  const checked = document.getElementById("observatory-checked");
+  const locationNote = document.getElementById("observatory-location-note");
+  const legend = document.getElementById("observatory-legend");
+
+  const STATUS_LABELS = Object.fromEntries(catalog.statusLegend.map((status) => [status.id, status.label]));
+  const STATUS_ORDER = { open: 0, preinfo: 1, review: 2, closed: 3 };
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+  }
+
+  function normalize(value) {
+    return String(value ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[’'`-]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function populateRegions() {
+    Object.keys(catalog.regions).sort((a, b) => a.localeCompare(b, "it")).forEach((region) => {
+      const option = document.createElement("option");
+      option.value = region;
+      option.textContent = region;
+      regionSelect.append(option);
+    });
+    catalog.statusLegend.forEach((status) => {
+      const option = document.createElement("option");
+      option.value = status.id;
+      option.textContent = status.label;
+      statusSelect.append(option);
+    });
+  }
+
+  function updateProvinces() {
+    const region = regionSelect.value;
+    provinceSelect.replaceChildren(new Option("Tutte le province", ""));
+    provinceSelect.disabled = !region;
+    if (!region) return;
+    catalog.regions[region].slice().sort((a, b) => a.localeCompare(b, "it")).forEach((province) => {
+      provinceSelect.append(new Option(province, province));
+    });
+  }
+
+  function readFilters() {
+    return {
+      region: regionSelect.value,
+      province: provinceSelect.value,
+      city: cityInput.value.trim(),
+      cap: capInput.value.trim(),
+      status: statusSelect.value,
+      query: queryInput.value.trim()
+    };
+  }
+
+  function matchesGeography(entry, filters) {
+    const geo = entry.eligibility || { level: "national", regions: [], provinces: [], cities: [], capPrefixes: [] };
+    const hasPointLocation = Boolean(filters.city || filters.cap);
+
+    // A city or CAP without a selected region cannot be inferred from this
+    // static catalog. Keep the national measures, but do not claim that a
+    // regional measure matches an unverified locality.
+    if (!filters.region && hasPointLocation && geo.level !== "national") return false;
+    if (filters.region && geo.level !== "national" && !geo.regions.includes(filters.region)) return false;
+    if (filters.province && geo.provinces?.length && !geo.provinces.includes(filters.province)) return false;
+    if (filters.city && geo.cities?.length && !geo.cities.some((city) => normalize(city) === normalize(filters.city))) return false;
+    if (filters.cap && geo.capPrefixes?.length && !geo.capPrefixes.some((prefix) => filters.cap.startsWith(String(prefix)))) return false;
+    return true;
+  }
+
+  function matchesEntry(entry, filters) {
+    if (!matchesGeography(entry, filters)) return false;
+    if (filters.status && entry.status !== filters.status) return false;
+    if (filters.query) {
+      const searchable = normalize([
+        entry.title,
+        entry.category,
+        entry.summary,
+        entry.beneficiaries,
+        entry.sourceName
+      ].join(" "));
+      if (!searchable.includes(normalize(filters.query))) return false;
+    }
+    return true;
+  }
+
+  function geographyLabel(entry) {
+    const geo = entry.eligibility || {};
+    if (geo.level === "national") return "Italia";
+    if (geo.regions?.length === 1) return geo.regions[0];
+    if (geo.regions?.length) return geo.regions.join(", ");
+    return "Perimetro da verificare nella scheda";
+  }
+
+  function officialCard(entry) {
+    const statusLabel = STATUS_LABELS[entry.status] || "Da verificare";
+    const applicationLink = entry.applicationUrl
+      ? `<a href="${escapeHtml(entry.applicationUrl)}"${entry.applicationUrl.startsWith("mailto:") ? "" : " target=\"_blank\" rel=\"noopener noreferrer\""}>${entry.applicationUrl.startsWith("mailto:") ? "Apri canale di domanda" : "Apri piattaforma / accesso"} <span aria-hidden="true">↗</span></a>`
+      : "";
+    const checks = entry.checks?.length ? `<div class="observatory-checks"><h4>Da verificare</h4><ul>${entry.checks.map((check) => `<li>${escapeHtml(check)}</li>`).join("")}</ul></div>` : "";
+    return `<article class="observatory-card">
+      <div class="observatory-card-heading"><div><p class="observatory-card-source">${escapeHtml(entry.sourceName)} · ${escapeHtml(entry.category)}</p><h3>${escapeHtml(entry.title)}</h3></div><span class="status-chip status-${escapeHtml(entry.status)}">${escapeHtml(statusLabel)}</span></div>
+      <p class="observatory-card-summary">${escapeHtml(entry.summary)}</p>
+      <dl class="observatory-facts">
+        <div><dt>Beneficiari</dt><dd>${escapeHtml(entry.beneficiaries)}</dd></div>
+        <div><dt>Importi / soglie</dt><dd>${escapeHtml(entry.amount)}</dd></div>
+        <div><dt>Termine / condizione</dt><dd>${escapeHtml(entry.deadline)}</dd></div>
+        <div><dt>Perimetro</dt><dd>${escapeHtml(geographyLabel(entry))}${entry.eligibility?.provinces?.length ? ` · Province: ${escapeHtml(entry.eligibility.provinces.join(", "))}` : ""}${entry.eligibility?.cities?.length ? ` · Città: ${escapeHtml(entry.eligibility.cities.join(", "))}` : ""}${entry.eligibility?.note ? `<small class="observatory-fact-note">${escapeHtml(entry.eligibility.note)}</small>` : ""}</dd></div>
+      </dl>
+      <div class="observatory-card-footer">${checks}<div class="observatory-links"><a href="${escapeHtml(entry.sourceUrl)}" target="_blank" rel="noopener noreferrer">Apri fonte ufficiale <span aria-hidden="true">↗</span></a>${applicationLink}<small>Controllo locale: ${escapeHtml(catalog.checkedAt)} · aggiornamento fonte: ${escapeHtml(entry.statusUpdated)}</small></div></div>
+    </article>`;
+  }
+
+  function renderLegend() {
+    legend.innerHTML = catalog.statusLegend.map((status) => `<span class="observatory-legend-item"><span class="status-chip status-${escapeHtml(status.id)}">${escapeHtml(status.label)}</span><small>${escapeHtml(status.description)}</small></span>`).join("");
+  }
+
+  function renderLocationNote(filters, invalidCap) {
+    const messages = [];
+    const hasCityData = catalog.entries.some((entry) => entry.eligibility?.cities?.length);
+    const hasCapData = catalog.entries.some((entry) => entry.eligibility?.capPrefixes?.length);
+
+    if (invalidCap) messages.push("Il CAP deve contenere 5 cifre: il filtro CAP non è stato applicato.");
+    if (filters.city && !hasCityData) messages.push("La città non è stata usata per escludere le schede regionali: il catalogo non contiene ancora abbinamenti puntuali e la località non è una prova di ammissibilità.");
+    if (filters.cap && !invalidCap && !hasCapData) messages.push("Il CAP non è stato usato per escludere le schede regionali: il catalogo non contiene ancora abbinamenti puntuali e il CAP non consente un abbinamento affidabile.");
+    if ((filters.city || filters.cap) && !filters.region) messages.push("Seleziona prima una regione per valutare anche le misure regionali; in assenza di questo dato restano visibili solo le misure nazionali.");
+    if (filters.province && catalog.entries.some((entry) => entry.eligibility?.level !== "national" && !entry.eligibility?.provinces?.length)) {
+      messages.push("La provincia restringe la regione selezionata. Le schede regionali senza elenco provinciale restano visibili perché la fonte indica un perimetro regionale.");
+    }
+
+    locationNote.textContent = messages.join(" ");
+    locationNote.hidden = !messages.length;
+  }
+
+  function render() {
+    const filters = readFilters();
+    const invalidCap = filters.cap && !/^\d{5}$/.test(filters.cap);
+    const filtersForMatch = invalidCap ? { ...filters, cap: "" } : filters;
+    capInput.setAttribute("aria-invalid", invalidCap ? "true" : "false");
+    const filtered = catalog.entries
+      .filter((entry) => matchesEntry(entry, filtersForMatch))
+      .sort((a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) || a.title.localeCompare(b.title, "it"));
+
+    checked.textContent = `Fonti controllate il ${catalog.checkedAt}`;
+    count.textContent = invalidCap
+      ? "Inserisci un CAP di 5 cifre per applicare il filtro."
+      : `${filtered.length} ${filtered.length === 1 ? "misura trovata" : "misure trovate"}`;
+    renderLocationNote(filters, invalidCap);
+    results.innerHTML = filtered.map(officialCard).join("");
+    empty.hidden = Boolean(filtered.length) || Boolean(invalidCap);
+  }
+
+  populateRegions();
+  renderLegend();
+  updateProvinces();
+  render();
+
+  [regionSelect, provinceSelect, statusSelect].forEach((field) => field.addEventListener("change", () => {
+    if (field === regionSelect) updateProvinces();
+    render();
+  }));
+  [cityInput, capInput, queryInput].forEach((field) => field.addEventListener("input", render));
+  form.addEventListener("reset", () => window.setTimeout(() => {
+    updateProvinces();
+    render();
+  }, 0));
+})();
