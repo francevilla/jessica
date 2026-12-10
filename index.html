@@ -4,9 +4,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#10283d" />
-    <meta name="description" content="Check-up preliminare per orientarsi tra i percorsi di sostegno e i bandi della Regione Calabria." />
-    <title>Trova il percorso giusto | Bandi Regione Calabria</title>
+    <meta name="description" content="Check-up preliminare e osservatorio dei principali bandi e incentivi in Italia, filtrati per territorio." />
+    <title>Trova il percorso giusto | Bandi e incentivi Italia</title>
     <link rel="stylesheet" href="styles.css" />
+    <script src="catalog.js" defer></script>
+    <script src="observatory.js" defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -23,6 +25,7 @@
         </a>
         <nav class="site-nav" aria-label="Navigazione principale">
           <a href="#come-funziona">Come funziona</a>
+          <a href="#osservatorio">Osservatorio</a>
           <a href="#checkup">Inizia il check-up</a>
           <a href="privacy.html">Privacy</a>
         </nav>
@@ -33,10 +36,10 @@
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-inner">
           <div class="hero-copy">
-            <p class="eyebrow eyebrow-light">CHECK-UP PRELIMINARE · CALABRIA</p>
+            <p class="eyebrow eyebrow-light">CHECK-UP CALABRIA · OSSERVATORIO ITALIA</p>
             <h1 id="hero-title">Il tuo progetto merita il percorso giusto.</h1>
             <p class="hero-lede">
-              Rispondi a poche domande e orientati tra le misure più vicine al tuo obiettivo. In pochi minuti ottieni un riepilogo chiaro, con i punti da verificare prima di muoverti.
+              Rispondi a poche domande oppure esplora l’osservatorio nazionale. Trova le misure ufficiali più vicine al tuo obiettivo e al tuo territorio, con stato, fonte e punti da verificare prima di muoverti.
             </p>
             <div class="hero-actions">
               <a class="button button-primary" href="#checkup">
@@ -110,6 +113,75 @@
             <h2>Decidi tu il seguito</h2>
             <p>Puoi copiare o scaricare il riepilogo e scegliere se contattare lo Studio per una call dedicata.</p>
           </article>
+        </div>
+      </section>
+
+      <section class="observatory-section" id="osservatorio" aria-labelledby="observatory-title">
+        <div class="section-heading observatory-heading">
+          <div>
+            <p class="eyebrow">OSSERVATORIO BANDI · ITALIA</p>
+            <h2 id="observatory-title">Le opportunità partono dal territorio.</h2>
+          </div>
+          <p class="section-heading-note">Una selezione iniziale di misure nazionali e regionali, curata da fonti istituzionali. Non è un albo esaustivo e non sostituisce la scheda ufficiale.</p>
+        </div>
+
+        <div class="observatory-shell">
+          <div class="observatory-intro">
+            <div>
+              <p class="observatory-kicker">FILTRA IL PERIMETRO</p>
+              <h3>Regione, provincia, città o CAP.</h3>
+            </div>
+            <p>Le misure nazionali restano visibili anche quando selezioni un territorio. Il catalogo attuale è soprattutto nazionale o regionale: città e CAP incidono solo sulle schede che espongono una localizzazione puntuale.</p>
+          </div>
+          <p class="observatory-disclaimer"><strong>Uso orientativo:</strong> la presenza di una misura non dichiara l’ammissibilità definitiva e non garantisce un contributo. Prima di agire, apri sempre l’avviso e verifica requisiti, risorse e termini vigenti.</p>
+
+          <form class="observatory-filters" id="observatory-filters" novalidate>
+            <div class="observatory-field">
+              <label for="obs-region">Regione</label>
+              <select id="obs-region" name="region">
+                <option value="">Tutta Italia</option>
+              </select>
+            </div>
+            <div class="observatory-field">
+              <label for="obs-province">Provincia</label>
+              <select id="obs-province" name="province" disabled>
+                <option value="">Tutte le province</option>
+              </select>
+            </div>
+            <div class="observatory-field">
+              <label for="obs-city">Città</label>
+              <input id="obs-city" name="city" type="text" autocomplete="address-level2" placeholder="es. Rimini" />
+            </div>
+            <div class="observatory-field">
+              <label for="obs-cap">CAP</label>
+              <input id="obs-cap" name="cap" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="es. 47921" />
+            </div>
+            <div class="observatory-field observatory-field-wide">
+              <label for="obs-status">Stato</label>
+              <select id="obs-status" name="status">
+                <option value="">Tutti gli stati</option>
+              </select>
+            </div>
+            <div class="observatory-field observatory-field-search">
+              <label for="obs-query">Cerca una misura</label>
+              <input id="obs-query" name="query" type="search" placeholder="es. innovazione, agricoltura, startup" />
+            </div>
+            <div class="observatory-actions">
+              <button class="button button-secondary" type="reset" id="observatory-reset">Azzera filtri</button>
+            </div>
+          </form>
+
+          <div class="observatory-summary-row">
+            <p id="observatory-count" class="observatory-count" role="status" aria-live="polite"></p>
+            <p id="observatory-checked" class="observatory-checked"></p>
+          </div>
+          <div id="observatory-location-note" class="observatory-location-note" role="status" aria-live="polite" hidden></div>
+          <div id="observatory-legend" class="observatory-legend" aria-label="Legenda degli stati"></div>
+          <div id="observatory-results" class="observatory-results"></div>
+          <div id="observatory-empty" class="observatory-empty" hidden>
+            <strong>Nessuna misura corrisponde ai filtri.</strong>
+            <span>Prova a togliere provincia, città o CAP, oppure porta il riepilogo in una verifica dedicata.</span>
+          </div>
         </div>
       </section>
 
@@ -308,7 +380,7 @@
             </div>
             <div class="booking-card-action">
               <a class="button button-warm" id="booking-link" href="mailto:studiolegaleproni@gmail.com?subject=Richiesta%20call%20bandi%20Calabria">Scrivi allo Studio <span aria-hidden="true">↗</span></a>
-              <span class="booking-note">Il calendario Google Meet può essere collegato in configurazione.</span>
+              <span class="booking-note">Calendario non ancora collegato: per ora il contatto avviene manualmente via email.</span>
             </div>
           </div>
           <div class="result-disclaimer"><strong>Importante:</strong> il risultato non è una verifica definitiva di ammissibilità, non garantisce un contributo e non avvia automaticamente un incarico professionale. Le schede definitive devono riportare l’avviso ufficiale vigente e la relativa fonte.</div>

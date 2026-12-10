@@ -57,9 +57,12 @@
     yesNo: { yes: "Sì", no: "No", unsure: "No / da verificare" }
   };
 
-  // Sono percorsi descrittivi, non denominazioni di avvisi. Prima della pubblicazione
-  // vanno collegati alle schede ufficiali aggiornate, con fonte e data di verifica.
-  const PATHWAYS = {
+  // Il catalogo curato dal portale Calabria Europa è caricato da catalog.js.
+  // CHECKUP_PROMPTS conserva i controlli orientativi del questionario; le schede ufficiali
+  // vengono selezionate dopo l'esito e mostrano sempre stato, fonte e verifica.
+  const OFFICIAL_CATALOG = window.CALABRIA_BANDI || { checkedAt: "non disponibile", entries: [] };
+
+  const CHECKUP_PROMPTS = {
     investimenti: {
       title: "Investimenti produttivi e innovazione",
       description: "Un percorso da verificare quando il progetto punta a macchinari, processi, tecnologie o capacità produttiva.",
@@ -219,7 +222,7 @@
     const applicant = selectedValue("applicant");
     updateDimensionVisibility(applicant, objective);
 
-    if (!objective || !PATHWAYS[objective]) {
+    if (!objective || !CHECKUP_PROMPTS[objective]) {
       projectDetails.innerHTML = '<div class="empty-details"><span aria-hidden="true">↳</span><p>Scegli l’obiettivo nel passo precedente: qui vedrai solo i controlli utili per il tuo progetto.</p></div>';
       return;
     }
@@ -227,7 +230,7 @@
     let html = `
       <div class="project-details-heading">
         <span aria-hidden="true">02</span>
-        <div><h4>${PATHWAYS[objective].title}</h4><p>${PATHWAYS[objective].description}</p></div>
+        <div><h4>${CHECKUP_PROMPTS[objective].title}</h4><p>${CHECKUP_PROMPTS[objective].description}</p></div>
       </div>
       <div class="details-callout">Le risposte servono a orientare il riepilogo. Un “da verificare” non esclude il progetto: segnala soltanto un punto da approfondire.</div>`;
 
@@ -456,29 +459,56 @@
     return points;
   }
 
+  function matchesCatalogEntry(entry, data) {
+    if (!entry.objectives?.includes(data.objective)) return false;
+    if (entry.audiences?.length && !entry.audiences.includes(data.applicant)) return false;
+    if (entry.dimensions?.length && data.dimension && !entry.dimensions.includes(data.dimension)) return false;
+    if (entry.id === "turismo-qualita" && data.accommodation === "second") return false;
+    if (entry.id === "seconde-case" && !["second"].includes(data.accommodation) && !["second"].includes(data.workPurpose)) return false;
+    return true;
+  }
+
+  function getOfficialEntries(data) {
+    if (data.calabria === "no") return [];
+    const direct = OFFICIAL_CATALOG.entries.filter((entry) => matchesCatalogEntry(entry, data));
+    const fallback = OFFICIAL_CATALOG.entries.filter((entry) => entry.objectives?.includes(data.objective));
+    const entries = direct.length ? direct : fallback;
+    return entries.slice().sort((a, b) => {
+      const statusOrder = { open: 0, preinfo: 1, review: 2, closed: 3 };
+      return (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9);
+    });
+  }
+
   function getResults(data) {
-    if (data.calabria === "no") return { pathway: null, related: [], attention: collectAttentionPoints(data) };
-    const pathway = PATHWAYS[data.objective] || null;
-    const related = [];
-    if (data.objective === "investimenti") related.push(PATHWAYS.digital);
-    if (data.objective === "works") related.push(PATHWAYS.energy);
-    if (data.objective === "tourism") related.push(PATHWAYS.works);
-    if (data.objective === "hiring") related.push(PATHWAYS["training-hiring"]);
-    return { pathway, related, attention: collectAttentionPoints(data) };
+    if (data.calabria === "no") return { official: [], attention: collectAttentionPoints(data) };
+    return { official: getOfficialEntries(data), attention: collectAttentionPoints(data) };
   }
 
   function listMarkup(items) {
     return `<ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
   }
 
-  function resultCard(pathway, main = true, attention = []) {
-    const checks = pathway.checks || [];
-    const extra = attention.length && main ? attention.slice(0, 3) : ["Confrontare requisiti, scadenze e spese con l’avviso ufficiale vigente."];
-    return `<article class="result-card ${main ? "result-card-main" : "result-card-secondary"}"
-      ><div class="result-card-header"><div><p class="result-card-kicker">${main ? "Percorso prevalente" : "Possibile collegamento"}</p><h3>${escapeHtml(pathway.title)}</h3></div><span class="result-badge">${main ? "Da approfondire" : "Da confrontare"}</span></div>
-      <p class="result-card-description">${escapeHtml(pathway.description)}</p>
-      <div class="result-card-grid"><div><h4>Controlli chiave</h4>${listMarkup(checks)}</div><div><h4>Nel tuo caso</h4>${listMarkup(extra)}</div></div>
-      <div class="result-source"><strong>Fonte:</strong><span>Scheda ufficiale e data di aggiornamento da collegare prima della pubblicazione.</span></div></article>`;
+  function officialStatusLabel(entry) {
+    const labels = { open: "Aperto", preinfo: "Pre-informazione / programmazione", review: "In valutazione", closed: "Chiuso / concluso" };
+    return labels[entry.status] || entry.statusLabel || "Da verificare";
+  }
+
+  function officialCard(entry, main = false) {
+    const applicationLink = entry.applicationUrl
+      ? `<a href="${escapeHtml(entry.applicationUrl)}"${entry.applicationUrl.startsWith("mailto:") ? "" : " target=\"_blank\" rel=\"noopener noreferrer\""}>${entry.applicationUrl.startsWith("mailto:") ? "Apri canale di domanda" : "Apri piattaforma domanda"} <span aria-hidden="true">↗</span></a>`
+      : "";
+    const checks = entry.checks?.length ? `<div><h4>Punti da verificare</h4>${listMarkup(entry.checks)}</div>` : "";
+    return `<article class="official-card ${main ? "official-card-main" : ""}">
+      <div class="official-card-heading"><div><p class="result-card-kicker">${main ? "Scheda più vicina alle tue risposte" : "Altra scheda pertinente"}</p><h3>${escapeHtml(entry.title)}</h3></div><span class="status-chip status-${escapeHtml(entry.status)}">${escapeHtml(officialStatusLabel(entry))}</span></div>
+      <p class="official-summary">${escapeHtml(entry.summary)}</p>
+      <dl class="official-facts">
+        <div><dt>Beneficiari</dt><dd>${escapeHtml(entry.beneficiaries)}</dd></div>
+        <div><dt>Importi e soglie</dt><dd>${escapeHtml(entry.amount)}${entry.budget ? ` · ${escapeHtml(entry.budget)}` : ""}</dd></div>
+        <div><dt>Termine / condizione di chiusura</dt><dd>${escapeHtml(entry.deadline)}</dd></div>
+        <div><dt>Ultima verifica locale</dt><dd>${escapeHtml(entry.lastVerified)} · stato scheda: ${escapeHtml(entry.statusUpdated)}</dd></div>
+      </dl>
+      <div class="official-card-lower">${checks}<div class="official-links"><a href="${escapeHtml(entry.sourceUrl)}" target="_blank" rel="noopener noreferrer">Apri scheda ufficiale <span aria-hidden="true">↗</span></a>${applicationLink}</div></div>
+    </article>`;
   }
 
   function buildSummary(data, result) {
@@ -492,8 +522,8 @@
       `Budget indicativo: ${data.budget ? `${Number(data.budget).toLocaleString("it-IT")} €` : "Da indicare"}`,
       `Dimensione: ${LABELS.dimension[data.dimension] || "Non applicabile / da verificare"}`,
       "",
-      `Percorso prevalente: ${result.pathway?.title || "Nessun percorso regionale individuato"}`,
-      result.pathway?.description || "Il progetto risulta fuori dal perimetro territoriale di questo check-up.",
+      `Schede ufficiali trovate: ${result.official.length}`,
+      result.official.slice(0, 3).map((entry) => `- ${entry.title} — ${officialStatusLabel(entry)}; verifica ${entry.statusUpdated}`).join("\n"),
       "",
       "PUNTI DA VERIFICARE",
       attention,
@@ -510,11 +540,16 @@
     state.summaryText = buildSummary(data, result);
     const attention = result.attention;
     let html = "";
-    if (!result.pathway) {
+    if (data.calabria === "no") {
       html += `<div class="no-match"><h3>Serve un altro perimetro.</h3><p>Con le risposte date, il progetto non rientra nel perimetro regionale calabrese di questo check-up. Puoi comunque copiare il riepilogo e usarlo per una verifica più ampia.</p></div>`;
     } else {
-      html += `<div class="result-alert"><span class="result-alert-icon" aria-hidden="true">✓</span><div><strong>Abbiamo un punto di partenza.</strong><span>Il percorso sotto è coerente con l’obiettivo che hai indicato. “Da approfondire” significa che servono ancora avviso vigente, requisiti e documenti.</span></div></div>`;
-      html += `<div class="result-cards">${resultCard(result.pathway, true, attention)}${result.related.slice(0, 1).map((pathway) => resultCard(pathway, false, [])).join("")}</div>`;
+      html += `<div class="result-alert"><span class="result-alert-icon" aria-hidden="true">✓</span><div><strong>Abbiamo un punto di partenza.</strong><span>Abbiamo cercato nel catalogo regionale curato da schede ufficiali. “Da approfondire” significa che servono ancora requisiti, documenti e controllo della versione vigente.</span></div></div>`;
+      if (result.official.length) {
+        const statusLegend = (OFFICIAL_CATALOG.statusLegend || []).map((status) => `<span class="catalog-status-item"><span class="status-chip status-${escapeHtml(status.id)}">${escapeHtml(status.label)}</span><small>${escapeHtml(status.description)}</small></span>`).join("");
+        html += `<section class="official-catalog" aria-labelledby="official-catalog-title"><div class="catalog-heading"><div><p class="result-card-kicker">Catalogo regionale verificato</p><h3 id="official-catalog-title">Le schede ufficiali più vicine al tuo progetto</h3></div><span class="catalog-checked">Controllato il ${escapeHtml(OFFICIAL_CATALOG.checkedAt)}</span></div><p class="catalog-disclaimer">Queste schede sono un orientamento informativo, non una dichiarazione di ammissibilità. Stato, requisiti, importi e scadenze vanno ricontrollati nella fonte ufficiale prima di fare domanda.</p><div class="catalog-status-legend" aria-label="Legenda degli stati del catalogo">${statusLegend}</div><div class="official-list">${result.official.slice(0, 4).map((entry, index) => officialCard(entry, index === 0)).join("")}</div></section>`;
+      } else {
+        html += `<div class="catalog-empty"><strong>Nessuna scheda ufficiale associata automaticamente.</strong><span>Porta il riepilogo in call: il catalogo non sostituisce una ricerca puntuale per attività e documenti.</span></div>`;
+      }
     }
     if (attention.length) {
       html += `<div class="result-attention"><h3>Tre cose da non lasciare al caso</h3>${listMarkup(attention.slice(0, 4))}</div>`;
@@ -620,4 +655,195 @@
 
   configureBookingLink();
   updateStep();
+})();
+
+(() => {
+  "use strict";
+
+  const catalog = window.ITALY_OBSERVATORY;
+  const form = document.getElementById("observatory-filters");
+  if (!catalog || !form) return;
+
+  const regionSelect = document.getElementById("obs-region");
+  const provinceSelect = document.getElementById("obs-province");
+  const cityInput = document.getElementById("obs-city");
+  const capInput = document.getElementById("obs-cap");
+  const statusSelect = document.getElementById("obs-status");
+  const queryInput = document.getElementById("obs-query");
+  const results = document.getElementById("observatory-results");
+  const empty = document.getElementById("observatory-empty");
+  const count = document.getElementById("observatory-count");
+  const checked = document.getElementById("observatory-checked");
+  const locationNote = document.getElementById("observatory-location-note");
+  const legend = document.getElementById("observatory-legend");
+
+  const STATUS_LABELS = Object.fromEntries(catalog.statusLegend.map((status) => [status.id, status.label]));
+  const STATUS_ORDER = { open: 0, preinfo: 1, review: 2, closed: 3 };
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+  }
+
+  function normalize(value) {
+    return String(value ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[’'`-]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function populateRegions() {
+    Object.keys(catalog.regions).sort((a, b) => a.localeCompare(b, "it")).forEach((region) => {
+      const option = document.createElement("option");
+      option.value = region;
+      option.textContent = region;
+      regionSelect.append(option);
+    });
+    catalog.statusLegend.forEach((status) => {
+      const option = document.createElement("option");
+      option.value = status.id;
+      option.textContent = status.label;
+      statusSelect.append(option);
+    });
+  }
+
+  function updateProvinces() {
+    const region = regionSelect.value;
+    provinceSelect.replaceChildren(new Option("Tutte le province", ""));
+    provinceSelect.disabled = !region;
+    if (!region) return;
+    catalog.regions[region].slice().sort((a, b) => a.localeCompare(b, "it")).forEach((province) => {
+      provinceSelect.append(new Option(province, province));
+    });
+  }
+
+  function readFilters() {
+    return {
+      region: regionSelect.value,
+      province: provinceSelect.value,
+      city: cityInput.value.trim(),
+      cap: capInput.value.trim(),
+      status: statusSelect.value,
+      query: queryInput.value.trim()
+    };
+  }
+
+  function matchesGeography(entry, filters) {
+    const geo = entry.eligibility || { level: "national", regions: [], provinces: [], cities: [], capPrefixes: [] };
+    const hasPointLocation = Boolean(filters.city || filters.cap);
+
+    // A city or CAP without a selected region cannot be inferred from this
+    // static catalog. Keep the national measures, but do not claim that a
+    // regional measure matches an unverified locality.
+    if (!filters.region && hasPointLocation && geo.level !== "national") return false;
+    if (filters.region && geo.level !== "national" && !geo.regions.includes(filters.region)) return false;
+    if (filters.province && geo.provinces?.length && !geo.provinces.includes(filters.province)) return false;
+    if (filters.city && geo.cities?.length && !geo.cities.some((city) => normalize(city) === normalize(filters.city))) return false;
+    if (filters.cap && geo.capPrefixes?.length && !geo.capPrefixes.some((prefix) => filters.cap.startsWith(String(prefix)))) return false;
+    return true;
+  }
+
+  function matchesEntry(entry, filters) {
+    if (!matchesGeography(entry, filters)) return false;
+    if (filters.status && entry.status !== filters.status) return false;
+    if (filters.query) {
+      const searchable = normalize([
+        entry.title,
+        entry.category,
+        entry.summary,
+        entry.beneficiaries,
+        entry.sourceName
+      ].join(" "));
+      if (!searchable.includes(normalize(filters.query))) return false;
+    }
+    return true;
+  }
+
+  function geographyLabel(entry) {
+    const geo = entry.eligibility || {};
+    if (geo.level === "national") return "Italia";
+    if (geo.regions?.length === 1) return geo.regions[0];
+    if (geo.regions?.length) return geo.regions.join(", ");
+    return "Perimetro da verificare nella scheda";
+  }
+
+  function officialCard(entry) {
+    const statusLabel = STATUS_LABELS[entry.status] || "Da verificare";
+    const applicationLink = entry.applicationUrl
+      ? `<a href="${escapeHtml(entry.applicationUrl)}"${entry.applicationUrl.startsWith("mailto:") ? "" : " target=\"_blank\" rel=\"noopener noreferrer\""}>${entry.applicationUrl.startsWith("mailto:") ? "Apri canale di domanda" : "Apri piattaforma / accesso"} <span aria-hidden="true">↗</span></a>`
+      : "";
+    const checks = entry.checks?.length ? `<div class="observatory-checks"><h4>Da verificare</h4><ul>${entry.checks.map((check) => `<li>${escapeHtml(check)}</li>`).join("")}</ul></div>` : "";
+    return `<article class="observatory-card">
+      <div class="observatory-card-heading"><div><p class="observatory-card-source">${escapeHtml(entry.sourceName)} · ${escapeHtml(entry.category)}</p><h3>${escapeHtml(entry.title)}</h3></div><span class="status-chip status-${escapeHtml(entry.status)}">${escapeHtml(statusLabel)}</span></div>
+      <p class="observatory-card-summary">${escapeHtml(entry.summary)}</p>
+      <dl class="observatory-facts">
+        <div><dt>Beneficiari</dt><dd>${escapeHtml(entry.beneficiaries)}</dd></div>
+        <div><dt>Importi / soglie</dt><dd>${escapeHtml(entry.amount)}</dd></div>
+        <div><dt>Termine / condizione</dt><dd>${escapeHtml(entry.deadline)}</dd></div>
+        <div><dt>Perimetro</dt><dd>${escapeHtml(geographyLabel(entry))}${entry.eligibility?.provinces?.length ? ` · Province: ${escapeHtml(entry.eligibility.provinces.join(", "))}` : ""}${entry.eligibility?.cities?.length ? ` · Città: ${escapeHtml(entry.eligibility.cities.join(", "))}` : ""}${entry.eligibility?.note ? `<small class="observatory-fact-note">${escapeHtml(entry.eligibility.note)}</small>` : ""}</dd></div>
+      </dl>
+      <div class="observatory-card-footer">${checks}<div class="observatory-links"><a href="${escapeHtml(entry.sourceUrl)}" target="_blank" rel="noopener noreferrer">Apri fonte ufficiale <span aria-hidden="true">↗</span></a>${applicationLink}<small>Controllo locale: ${escapeHtml(catalog.checkedAt)} · aggiornamento fonte: ${escapeHtml(entry.statusUpdated)}</small></div></div>
+    </article>`;
+  }
+
+  function renderLegend() {
+    legend.innerHTML = catalog.statusLegend.map((status) => `<span class="observatory-legend-item"><span class="status-chip status-${escapeHtml(status.id)}">${escapeHtml(status.label)}</span><small>${escapeHtml(status.description)}</small></span>`).join("");
+  }
+
+  function renderLocationNote(filters, invalidCap) {
+    const messages = [];
+    const hasCityData = catalog.entries.some((entry) => entry.eligibility?.cities?.length);
+    const hasCapData = catalog.entries.some((entry) => entry.eligibility?.capPrefixes?.length);
+
+    if (invalidCap) messages.push("Il CAP deve contenere 5 cifre: il filtro CAP non è stato applicato.");
+    if (filters.city && !hasCityData) messages.push("La città non è stata usata per escludere le schede regionali: il catalogo non contiene ancora abbinamenti puntuali e la località non è una prova di ammissibilità.");
+    if (filters.cap && !invalidCap && !hasCapData) messages.push("Il CAP non è stato usato per escludere le schede regionali: il catalogo non contiene ancora abbinamenti puntuali e il CAP non consente un abbinamento affidabile.");
+    if ((filters.city || filters.cap) && !filters.region) messages.push("Seleziona prima una regione per valutare anche le misure regionali; in assenza di questo dato restano visibili solo le misure nazionali.");
+    if (filters.province && catalog.entries.some((entry) => entry.eligibility?.level !== "national" && !entry.eligibility?.provinces?.length)) {
+      messages.push("La provincia restringe la regione selezionata. Le schede regionali senza elenco provinciale restano visibili perché la fonte indica un perimetro regionale.");
+    }
+
+    locationNote.textContent = messages.join(" ");
+    locationNote.hidden = !messages.length;
+  }
+
+  function render() {
+    const filters = readFilters();
+    const invalidCap = filters.cap && !/^\d{5}$/.test(filters.cap);
+    const filtersForMatch = invalidCap ? { ...filters, cap: "" } : filters;
+    capInput.setAttribute("aria-invalid", invalidCap ? "true" : "false");
+    const filtered = catalog.entries
+      .filter((entry) => matchesEntry(entry, filtersForMatch))
+      .sort((a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) || a.title.localeCompare(b.title, "it"));
+
+    checked.textContent = `Fonti controllate il ${catalog.checkedAt}`;
+    count.textContent = invalidCap
+      ? "Inserisci un CAP di 5 cifre per applicare il filtro."
+      : `${filtered.length} ${filtered.length === 1 ? "misura trovata" : "misure trovate"}`;
+    renderLocationNote(filters, invalidCap);
+    results.innerHTML = filtered.map(officialCard).join("");
+    empty.hidden = Boolean(filtered.length) || Boolean(invalidCap);
+  }
+
+  populateRegions();
+  renderLegend();
+  updateProvinces();
+  render();
+
+  [regionSelect, provinceSelect, statusSelect].forEach((field) => field.addEventListener("change", () => {
+    if (field === regionSelect) updateProvinces();
+    render();
+  }));
+  [cityInput, capInput, queryInput].forEach((field) => field.addEventListener("input", render));
+  form.addEventListener("reset", () => window.setTimeout(() => {
+    updateProvinces();
+    render();
+  }, 0));
 })();
