@@ -12,6 +12,8 @@ Versione statica e mantenibile del portale di orientamento dello Studio Legale P
 - messaggi espliciti quando una città o un CAP non possono essere abbinati in modo puntuale, oppure quando non ci sono risultati;
 - avvertenza costante: l’osservatorio è orientativo e non dichiara l’ammissibilità definitiva né garantisce un contributo;
 - copia e download locale del riepilogo del check-up;
+- animazioni di comparsa progressiva allo scroll e una leggera inclinazione 3D sulla scheda hero, senza librerie esterne;
+- le animazioni rispettano `prefers-reduced-motion` e il contenuto resta visibile anche senza JavaScript o `IntersectionObserver`;
 - nessun invio automatico, cookie di profilazione, analytics o `localStorage`.
 
 ## Catalogo osservatorio
@@ -50,7 +52,8 @@ I file hanno responsabilità separate:
 - `catalog.js`: catalogo ufficiale curato per il check-up Calabria;
 - `observatory.js`: dati e fonti dell’osservatorio nazionale;
 - `app.js`: questionario Calabria e logica dell’osservatorio;
-- `index.html` / `styles.css`: struttura e presentazione delle due esperienze.
+- `motion.js`: reveal progressivi con `IntersectionObserver` e tilt 3D puntatore, attivi solo quando il movimento è consentito;
+- `index.html` / `styles.css`: struttura, identità visiva responsive e presentazione delle due esperienze.
 
 ## Avvio locale
 
@@ -61,6 +64,15 @@ python3 -m http.server 4173 --bind 0.0.0.0
 ```
 
 Poi aprire `http://localhost:4173`.
+
+## Verifica rapida
+
+- Controllare il layout a 375 px, 768 px, 1024 px e 1440 px; su mobile la navigazione resta scorribile senza nascondere le voci.
+- Provare i collegamenti del menu, i filtri dell’osservatorio e il questionario fino al riepilogo.
+- Attivare “Riduci movimento” nelle impostazioni del sistema: gli effetti si disattivano e tutti i contenuti restano disponibili.
+- Verificare la console e i link ufficiali nei browser aggiornati di Chromium, Firefox e Safari/WebKit.
+
+Per un controllo statico degli script: `node --check app.js && node --check catalog.js && node --check observatory.js && node --check motion.js`.
 
 ## Prima della pubblicazione
 
