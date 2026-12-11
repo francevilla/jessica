@@ -53,6 +53,7 @@ I file hanno responsabilità separate:
 - `observatory.js`: dati e fonti dell’osservatorio nazionale;
 - `app.js`: questionario Calabria e logica dell’osservatorio;
 - `motion.js`: reveal progressivi con `IntersectionObserver` e tilt 3D puntatore, attivi solo quando il movimento è consentito;
+- `holiday.js` / `holiday.css`: livello natalizio temporaneo, con data di fine automatica e un punto di aggancio per il jingle;
 - `index.html` / `styles.css`: struttura, identità visiva responsive e presentazione delle due esperienze.
 
 ## Avvio locale
@@ -72,7 +73,15 @@ Poi aprire `http://localhost:4173`.
 - Attivare “Riduci movimento” nelle impostazioni del sistema: gli effetti si disattivano e tutti i contenuti restano disponibili.
 - Verificare la console e i link ufficiali nei browser aggiornati di Chromium, Firefox e Safari/WebKit.
 
-Per un controllo statico degli script: `node --check app.js && node --check catalog.js && node --check observatory.js && node --check motion.js`.
+Per un controllo statico degli script: `node --check app.js && node --check catalog.js && node --check observatory.js && node --check motion.js && node --check holiday.js`.
+
+## Atmosfera natalizia temporanea
+
+L’effetto è isolato in `holiday.js` e `holiday.css`: neve leggera e controllabile, attiva dal **11 dicembre 2026** fino alla mezzanotte locale del **1 gennaio 2027** (data finale esclusa). Da quel momento lo script non mostra i controlli e non crea la neve. La preferenza `prefers-reduced-motion` disattiva l’animazione; l’audio non parte mai da solo.
+
+Il jingle fornito è salvato in `assets/jingle-natalizio.mp3` e collegato tramite `JINGLE_URL` in `holiday.js`. Il pulsante **Attiva il jingle** avvia/mette in pausa il loop solo dopo un gesto esplicito dell’utente; il volume iniziale è volutamente basso. Per sostituirlo, conserva lo stesso percorso oppure aggiorna `JINGLE_URL`.
+
+Per una rimozione completa prima o dopo il 1 gennaio, rimuovi da `index.html` il link a `holiday.css`, lo script `holiday.js` e il blocco `holiday-controls`, poi elimina `holiday.css`, `holiday.js` e l’eventuale MP3. In alternativa, per uno stop immediato senza rimuovere file, imposta `HOLIDAY_ENABLED` su `false`.
 
 ## Prima della pubblicazione
 

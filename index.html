@@ -7,10 +7,13 @@
     <meta name="description" content="Check-up preliminare e osservatorio dei principali bandi e incentivi in Italia, filtrati per territorio." />
     <title>Trova il percorso giusto | Bandi e incentivi Italia</title>
     <link rel="stylesheet" href="styles.css" />
+    <!-- Seasonal layer: remove this stylesheet/script and the holiday-controls block for a full rollback. -->
+    <link rel="stylesheet" href="holiday.css" />
     <script src="catalog.js" defer></script>
     <script src="observatory.js" defer></script>
     <script src="app.js" defer></script>
     <script src="motion.js" defer></script>
+    <script src="holiday.js" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main-content">Vai al contenuto</a>
@@ -48,6 +51,22 @@
                 <span aria-hidden="true">↗</span>
               </a>
               <a class="button button-quiet" href="#come-funziona">Scopri come funziona</a>
+            </div>
+            <!-- Seasonal controls are only revealed during the configured holiday window. -->
+            <div class="holiday-controls" id="holiday-controls" hidden>
+              <div class="holiday-intro">
+                <span class="holiday-sparkle" aria-hidden="true">✦</span>
+                <span><strong>Una parentesi di Natale</strong><small>Fino al 31 dicembre · effetti facoltativi</small></span>
+              </div>
+              <div class="holiday-actions">
+                <button class="holiday-control" id="holiday-snow-toggle" type="button" aria-pressed="true">
+                  <span aria-hidden="true">❄</span><span id="holiday-snow-label">Neve attiva</span>
+                </button>
+                <button class="holiday-control" id="holiday-jingle-toggle" type="button" aria-pressed="false" hidden>
+                  <span aria-hidden="true">♫</span><span id="holiday-jingle-label">Attiva il jingle</span>
+                </button>
+              </div>
+              <p class="sr-only" id="holiday-status" role="status" aria-live="polite"></p>
             </div>
             <div class="hero-trust" aria-label="Vantaggi del check-up">
               <span><b>01</b> Circa 3 minuti</span>

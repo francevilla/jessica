@@ -1,0 +1,87 @@
+/* Temporary Christmas layer. Remove this file and its index.html link to restore the base presentation. */
+.holiday-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  max-width: 580px;
+  margin-top: 20px;
+  padding: 11px 13px;
+  border: 1px solid rgba(216, 191, 130, .42);
+  border-radius: 4px 12px 4px 12px;
+  background: rgba(9, 31, 28, .34);
+  color: rgba(255, 253, 248, .9);
+}
+.holiday-intro {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+.holiday-sparkle {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border: 1px solid rgba(216, 191, 130, .45);
+  border-radius: 50%;
+  color: var(--yellow);
+  font-size: 14px;
+}
+.holiday-intro strong,
+.holiday-intro small { display: block; }
+.holiday-intro strong { color: var(--white); font-size: 11px; font-weight: 750; }
+.holiday-intro small { margin-top: 2px; color: rgba(255, 253, 248, .62); font-size: 9px; line-height: 1.35; }
+.holiday-actions { display: flex; flex: 0 0 auto; gap: 7px; }
+.holiday-control {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid rgba(216, 191, 130, .52);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--yellow);
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1.15;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+.holiday-control:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--yellow);
+  background: rgba(216, 191, 130, .13);
+}
+.holiday-control[aria-pressed="true"] { background: rgba(216, 191, 130, .11); }
+.holiday-control:focus-visible { outline: 2px solid var(--yellow); outline-offset: 3px; }
+.holiday-control:disabled { cursor: not-allowed; opacity: .65; }
+.holiday-snow-layer {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  contain: strict;
+}
+
+@media (max-width: 760px) {
+  .holiday-controls { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .holiday-actions { flex-wrap: wrap; }
+}
+@media (max-width: 470px) {
+  .holiday-controls { width: 100%; padding: 10px; }
+  .holiday-actions { width: 100%; }
+  .holiday-control { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .holiday-control { transition: none; }
+  .holiday-snow-layer { display: none !important; }
+}
+@media (forced-colors: active) {
+  .holiday-controls, .holiday-control { border: 1px solid ButtonText; }
+}
